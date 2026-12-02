@@ -1,0 +1,42 @@
+groups:
+  - name: smartwms
+    rules:
+      - alert: SmartWMSDown
+        expr: up{job="smartwms"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: SmartWMS metrics endpoint is down
+
+      - alert: SmartWMSHighErrorRate
+        expr: sum(rate(wms_http_errors_total[5m])) > 0.1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: SmartWMS HTTP 5xx error rate is elevated
+
+      - alert: SmartWMSSlowPersistence
+        expr: wms_persistence_duration_ms > 500
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: SmartWMS persistence takes more than 500 ms
+
+      - alert: SmartWMSDatabaseGrowth
+        expr: wms_database_size_bytes > 536870912
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: SmartWMS SQLite database exceeds 512 MB
+
+      - alert: SmartWMSDeadlockNotRecovered
+        expr: increase(wms_deadlocks[10m]) > 0 and increase(wms_recoveries[10m]) == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Deadlocks detected without recovery

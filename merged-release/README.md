@@ -12,6 +12,7 @@ SmartWMS 是软工导论课程中三名成员独立实现后的整合版本。�
 - 临时封路、局部重规划、充电排队、故障与离线恢复。
 - Canvas 实时地图、路径、轨迹、告警、事件分页、趋势和利用率。
 - SQLite 持久化、进程锁、事件历史、回放帧和跨进程恢复。
+- SQL 级事件筛选/分页、事件与回放保留策略。
 - REST、JSON-RPC over HTTP、SSE 和 Prometheus 指标。
 - Nginx、Docker Compose、Prometheus、Grafana 和 GitHub Actions。
 
@@ -41,6 +42,8 @@ http://127.0.0.1:3033
 | `HOST` | `127.0.0.1` | 监听地址；容器内使用 `0.0.0.0` |
 | `PORT` | `3033` | HTTP 端口 |
 | `WMS_DB` | `runtime/wms-member3.db` | SQLite 文件 |
+| `WMS_EVENT_RETENTION_TICKS` | `100000` | 事件保留 tick 数 |
+| `WMS_REPLAY_RETENTION_FRAMES` | `10000` | 回放帧保留数量 |
 
 健康与就绪检查：
 
@@ -75,7 +78,7 @@ Grafana 默认账号 `admin`，默认密码 `smartwms`。共享环境应通过 `
 npm test
 ```
 
-当前整合核心继承成员三的 36 项测试，覆盖订单、库存、任务状态、路径预约、冲突、死锁、封路、充电、统计、回放和跨进程恢复。
+当前整合核心包含 38 项测试，覆盖订单、库存、任务状态、路径预约、冲突、死锁、封路、充电、统计、回放、SQL 事件分页、旧数据库迁移和跨进程恢复。
 
 性能与稳定性脚本：
 

@@ -60,3 +60,11 @@ jobs:
           --entrypoint /bin/promtool
           prom/prometheus:v2.55.1
           check config /etc/prometheus/prometheus.yml
+
+      - name: Validate Prometheus rules
+        run: >-
+          docker run --rm
+          -v "$PWD/deploy/prometheus:/etc/prometheus:ro"
+          --entrypoint /bin/promtool
+          prom/prometheus:v2.55.1
+          check rules /etc/prometheus/rules.yml

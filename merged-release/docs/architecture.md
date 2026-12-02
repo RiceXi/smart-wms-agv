@@ -51,6 +51,8 @@
 - 同一 tick 的格点和反向边冲突都被拒绝。
 - 任务状态只由调度和仿真推进，终态不能复活。
 - SQLite 事务同时保存业务快照、事件和回放帧。
+- 事件查询在 SQLite 中完成筛选和分页，不再全量加载后过滤。
+- 事件表和回放表按配置的 tick/帧数执行保留策略。
 - 数据库文件带进程锁，同一文件只允许一个服务实例写入。
 
 ## 5. 可观测性
@@ -69,6 +71,14 @@
 - `wms_conflicts`
 - `wms_deadlocks`
 - `wms_recoveries`
+- `wms_http_requests_total`
+- `wms_http_errors_total`
+- `wms_http_request_duration_ms_sum`
+- `wms_http_request_duration_ms_count`
+- `wms_events_stored`
+- `wms_replay_frames_stored`
+- `wms_database_size_bytes`
+- `wms_persistence_duration_ms`
 
 ## 6. 安全边界
 

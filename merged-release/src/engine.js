@@ -13,6 +13,10 @@ export class Engine {
   constructor(options = {}) {
     this.store = options.store ?? new Store(options.filename);
     this.recording = options.recording !== false;
+    this.eventRetentionTicks = Number(options.eventRetentionTicks ?? process.env.WMS_EVENT_RETENTION_TICKS ?? 100000);
+    this.replayRetentionFrames = Number(options.replayRetentionFrames ?? process.env.WMS_REPLAY_RETENTION_FRAMES ?? 10000);
+    this.lastMaintenanceTick = 0;
+    this.lastPersistMs = 0;
     this.config = { ...defaultConfig, ...options.config };
     this.state = this.store.load();
     if (!this.state) this.initialize(options.seed ?? this.config.seed);
@@ -77,8 +81,19 @@ export class Engine {
     this.persist();
   }
   persist(frame = true) {
+    const startedAt = performance.now();
     this.store.save(this.state, this.pendingEvents, this.recording && frame ? this.frame() : null);
     this.pendingEvents = [];
+    this.lastPersistMs = performance.now() - startedAt;
+    const eventPruneDue = this.state.tick > this.eventRetentionTicks;
+    const replayPruneDue = this.recording && this.state.tick > this.replayRetentionFrames;
+    if ((eventPruneDue || replayPruneDue) && this.state.tick >= this.lastMaintenanceTick + 100) {
+      this.store.maintenance({
+        minTick: Math.max(0, this.state.tick - this.eventRetentionTicks),
+        maxReplayFrames: this.recording ? this.replayRetentionFrames : undefined
+      });
+      this.lastMaintenanceTick = this.state.tick;
+    }
   }
   frame() {
     const { tick, seed, speed, map, agvs, tasks, orders, inventory, events } = this.state;
@@ -682,24 +697,27 @@ export class Engine {
     return true;
   }
   query(collection, filters = {}) {
-    const items = collection === 'events' ? this.store.events() : this.state[collection];
+    if (collection === 'events') return clone(this.store.events(this.#eventFilters(filters)));
+    const items = this.state[collection];
     requireValue(Array.isArray(items), 'invalid_collection', '不支持此查询类型');
     return clone(this.filterRecords(items, filters));
   }
   eventPage(filters = {}) {
     const offset = integer(Number(filters.offset ?? 0), '分页起点');
     const limit = integer(Number(filters.limit ?? 40), '每页条数', 1, 200);
-    const events = this.store.events();
-    const rows = this.filterRecords(events, filters).reverse();
-    return { items: clone(rows.slice(offset, offset + limit)), total: rows.length, offset, limit,
-      types: [...new Set(events.map(event => event.type))].sort(), tick: this.state.tick };
+    const page = this.store.eventPage(this.#eventFilters(filters), offset, limit);
+    return { items: clone(page.items), total: page.total, offset, limit, types: page.types, tick: this.state.tick };
   }
-  filterRecords(items, filters) {
+  #eventFilters(filters) {
     const fromTick = filters.from_tick === undefined ? 0 : integer(Number(filters.from_tick), '起始 tick');
     const toTick = filters.to_tick === undefined ? Number.MAX_SAFE_INTEGER : integer(Number(filters.to_tick), '结束 tick');
     const fromDate = filters.from_date ? isoDate(filters.from_date) : null;
     const toDate = filters.to_date ? isoDate(filters.to_date) : null;
     requireValue(fromTick <= toTick && (!fromDate || !toDate || fromDate <= toDate), 'invalid_window', '查询开始时间不能晚于结束时间');
+    return { ...filters, from_tick: fromTick, to_tick: toTick, from_date: fromDate, to_date: toDate };
+  }
+  filterRecords(items, filters) {
+    const { from_tick: fromTick, to_tick: toTick, from_date: fromDate, to_date: toDate } = this.#eventFilters(filters);
     const agvId = filters.agv_id ?? filters.agv;
     const contains = (value, id) => value === id || (Array.isArray(value) ? value.some(child => contains(child, id))
       : value && typeof value === 'object' ? Object.values(value).some(child => contains(child, id)) : false);
@@ -714,6 +732,15 @@ export class Engine {
       (!search || `${item.type ?? ''} ${item.aggregateId ?? ''} ${JSON.stringify(item.payload ?? {})}`.toLowerCase().includes(search)) &&
       ((item.tick ?? item.created_tick ?? 0) >= fromTick && (item.tick ?? item.created_tick ?? 0) <= toTick) &&
       (!fromDate || (item.occurredAt ?? item.created_at) >= fromDate) && (!toDate || (item.occurredAt ?? item.created_at) <= toDate));
+  }
+  observability() {
+    const storage = this.store.stats();
+    return {
+      storage,
+      lastPersistMs: this.lastPersistMs,
+      eventRetentionTicks: this.eventRetentionTicks,
+      replayRetentionFrames: this.replayRetentionFrames
+    };
   }
   demoOrders(urgent = false) {
     const orders = [];

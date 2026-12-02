@@ -1,5 +1,5 @@
 {
-  "measuredAt": "2026-12-02T10:20:02.826Z",
+  "measuredAt": "2026-12-02T16:00:37.886Z",
   "hardware": {
     "os": "Windows_NT 10.0.26300",
     "cpu": "Intel(R) Core(TM) i5-14600KF",
@@ -14,7 +14,7 @@
     "rejectedOriginalConflict": 500,
     "solved": 500,
     "successRate": 1,
-    "elapsedMs": 70.5842,
+    "elapsedMs": 69.3184,
     "scope": "固定9x9网格局部双车竞争微场景；不代表任意仓库拓扑或全车队场景的成功率",
     "failures": []
   },
@@ -23,13 +23,13 @@
       "agvCount": 10,
       "ticks": 1800,
       "simulatedSeconds": 1800,
-      "elapsedMs": 27833.2563,
+      "elapsedMs": 26146.449800000002,
       "taskCount": 60,
       "completed": 60,
       "failed": 0,
       "unfinished": 0,
       "assignmentSamples": 60,
-      "assignmentP95Ms": 8.976800000000367,
+      "assignmentP95Ms": 8.579699999998411,
       "invariantChecks": 81000,
       "safetyViolations": 0,
       "stats": {
@@ -146,13 +146,13 @@
       "agvCount": 30,
       "ticks": 1800,
       "simulatedSeconds": 1800,
-      "elapsedMs": 49599.0242,
+      "elapsedMs": 53506.57089999999,
       "taskCount": 60,
       "completed": 60,
       "failed": 0,
       "unfinished": 0,
       "assignmentSamples": 60,
-      "assignmentP95Ms": 13.729200000001583,
+      "assignmentP95Ms": 12.297299999998359,
       "invariantChecks": 783000,
       "safetyViolations": 0,
       "stats": {
@@ -386,7 +386,7 @@
       }
     }
   ],
-  "elapsedMs": 77574.71919999999,
+  "elapsedMs": 79793.8511,
   "wallClockThirtyMinuteSoak": "此脚本只做加速仿真，独立墙钟实验结果见soak-results.json；1800 ticks不能等同于30分钟墙钟运行。",
   "frontendFps": "见 browser-results.json，单独以真实 requestAnimationFrame 计时。"
 }

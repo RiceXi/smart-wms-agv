@@ -1,5 +1,5 @@
 {
-  "measuredAt": "2026-12-02T10:34:10.990Z",
+  "measuredAt": "2026-12-02T17:07:37.117Z",
   "runtime": "v24.16.0",
   "copiedFiles": [
     "package.json",
@@ -13,8 +13,8 @@
   "health": {
     "status": "ok",
     "service": "smartwms-integrated",
-    "pid": 31164,
-    "version": "1.0.0",
+    "pid": 31588,
+    "version": "1.0.1",
     "tick": 0
   },
   "assets": {

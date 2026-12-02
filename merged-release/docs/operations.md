@@ -51,6 +51,15 @@ python scripts\database.py restore --db runtime\wms-member3.db --input backups\w
 
 恢复后重新启动服务并检查 `/ready`、最近事件和回放帧。
 
+事件和回放默认保留策略：
+
+```text
+WMS_EVENT_RETENTION_TICKS=100000
+WMS_REPLAY_RETENTION_FRAMES=10000
+```
+
+调整后重启服务。保留策略每 100 个 tick 执行一次。
+
 ## 5. 验证命令
 
 ```powershell
@@ -87,6 +96,7 @@ npm run soak
 - 检查 Prometheus Targets。
 - 确认 `app:3033/metrics` 可访问。
 - 检查 `deploy/prometheus/prometheus.yml`。
+- 检查数据库体积、错误率和持久化耗时面板。
 
 ## 7. 发布流程
 

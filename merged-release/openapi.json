@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "SmartWMS Integrated API",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "Warehouse management, AGV dispatch, simulation, replay and observability API."
   },
   "servers": [

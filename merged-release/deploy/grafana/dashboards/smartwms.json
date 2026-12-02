@@ -93,6 +93,44 @@
       "targets": [{"expr": "wms_process_uptime_seconds", "refId": "A"}],
       "title": "Application Uptime",
       "type": "stat"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 23},
+      "id": 9,
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}},
+      "targets": [
+        {"expr": "wms_database_size_bytes", "legendFormat": "database", "refId": "A"}
+      ],
+      "title": "Database Size",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "ms"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 23},
+      "id": 10,
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}},
+      "targets": [
+        {"expr": "wms_persistence_duration_ms", "legendFormat": "last persistence", "refId": "A"},
+        {"expr": "sum(rate(wms_http_request_duration_ms_sum[1m])) / clamp_min(sum(rate(wms_http_request_duration_ms_count[1m])), 0.001)", "legendFormat": "avg request", "refId": "B"}
+      ],
+      "title": "Persistence and Request Latency",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 31},
+      "id": 11,
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}},
+      "targets": [
+        {"expr": "wms_events_stored", "legendFormat": "events stored", "refId": "A"},
+        {"expr": "wms_replay_frames_stored", "legendFormat": "replay frames stored", "refId": "B"}
+      ],
+      "title": "Stored Telemetry",
+      "type": "timeseries"
     }
   ],
   "refresh": "5s",

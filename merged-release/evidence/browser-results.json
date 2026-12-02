@@ -1,6 +1,6 @@
 {
-  "measuredAt": "2026-12-02T10:27:54.150Z",
-  "elapsedMs": 17760.2068,
+  "measuredAt": "2026-12-02T17:10:00.724Z",
+  "elapsedMs": 18052.3924,
   "browser": {
     "protocolVersion": "1.3",
     "product": "Edg/158.0.4370.45",
@@ -15,12 +15,12 @@
   "liveTick": 38,
   "diagnostics": {
     "fps": 60,
-    "frames": 971,
+    "frames": 986,
     "snapshotTick": 38,
     "renderedTick": 38,
     "errors": [
       {
-        "at": "2026-12-02T10:27:37.518Z",
+        "at": "2026-12-02T17:09:43.742Z",
         "context": "保存失败",
         "message": "编码 UI-SKU 已存在",
         "code": "duplicate_code"
@@ -119,7 +119,7 @@
       "status": "success",
       "result": 37,
       "tick": 37,
-      "finishedAt": "2026-12-02T10:27:49.334Z"
+      "finishedAt": "2026-12-02T17:09:55.824Z"
     },
     "pendingCommands": 0,
     "replayIndex": null,
@@ -129,7 +129,7 @@
       "height": 488,
       "dpr": 1
     },
-    "mapDraws": 811,
+    "mapDraws": 812,
     "page": "overview",
     "displayTick": 38,
     "renderedMapVersion": "aae3c0ee-536d-47a1-a8c9-b0f017e3dd9c",
@@ -410,17 +410,17 @@
     }
   ],
   "fpsSamples": [
+    59.99,
+    60.01,
     60,
     60,
     60,
     60,
-    60,
-    60,
-    60,
+    60.01,
     60,
     60
   ],
-  "minimumSampleFps": 60,
+  "minimumSampleFps": 59.99,
   "expectedValidationError": {
     "form": "[duplicate_code] 编码 UI-SKU 已存在",
     "banner": "[duplicate_code] 编码 UI-SKU 已存在",

@@ -491,3 +491,41 @@ test('AC17 回归：完整历史日志跨200条后按车辆、任务、UTC日期
   }
   assert.ok(Array.isArray(await fetch(`${base}/api/events`).then(response => response.json())));
 });
+
+test('优化回归：请求ID、OpenAPI、HTTP指标、SQL事件分页与保留策略', async context => {
+  const engine = new Engine({ recording: true });
+  const app = createApplication({ engine });
+  context.after(() => app.close());
+  await new Promise(resolveReady => app.server.listen(0, '127.0.0.1', resolveReady));
+  const base = `http://127.0.0.1:${app.server.address().port}`;
+
+  const health = await fetch(`${base}/health`, { headers: { 'X-Request-ID': 'optimization-test' } });
+  assert.equal(health.headers.get('x-request-id'), 'optimization-test');
+  assert.equal((await health.json()).service, 'smartwms-integrated');
+
+  const openapi = await fetch(`${base}/openapi.json`).then(response => response.json());
+  assert.equal(openapi.info.title, 'SmartWMS Integrated API');
+
+  act(engine, 'demo.orders');
+  advance(engine, 40);
+  const page = await fetch(`${base}/api/events/page?type=task.assigned&limit=5`).then(response => response.json());
+  assert.ok(page.total > 0);
+  assert.ok(page.items.every(event => event.type === 'task.assigned'));
+  assert.ok(page.items.length <= 5);
+
+  await fetch(`${base}/metrics`).then(response => response.text());
+  const metrics = await fetch(`${base}/metrics`).then(response => response.text());
+  for (const metric of [
+    'wms_http_requests_total',
+    'wms_http_request_duration_ms_count',
+    'wms_events_stored',
+    'wms_replay_frames_stored',
+    'wms_database_size_bytes',
+    'wms_persistence_duration_ms'
+  ]) assert.ok(metrics.includes(metric), metric);
+
+  engine.store.maintenance({ minTick: Math.max(0, engine.state.tick - 1), maxReplayFrames: 2 });
+  const storage = engine.store.stats();
+  assert.ok(storage.replayFrames <= 2);
+  assert.ok(storage.events > 0);
+});
