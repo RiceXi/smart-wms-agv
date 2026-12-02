@@ -1,11 +1,9 @@
-FROM python:3.13-slim
+FROM node:24-bookworm-slim
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    SMARTWMS_HOST=0.0.0.0 \
-    SMARTWMS_PORT=8000 \
-    SMARTWMS_DB=/data/wms.sqlite \
-    SMARTWMS_LOG_LEVEL=info
+ENV NODE_ENV=production \
+    HOST=0.0.0.0 \
+    PORT=3033 \
+    WMS_DB=/data/wms.sqlite
 
 WORKDIR /app
 
@@ -14,16 +12,18 @@ RUN groupadd --system smartwms \
     && mkdir -p /data \
     && chown -R smartwms:smartwms /app /data
 
-COPY --chown=smartwms:smartwms app.py requirements.txt ./
-COPY --chown=smartwms:smartwms wms_agv ./wms_agv
-COPY --chown=smartwms:smartwms static ./static
+COPY --chown=smartwms:smartwms package.json ./
+COPY --chown=smartwms:smartwms openapi.json ./
+COPY --chown=smartwms:smartwms src ./src
+COPY --chown=smartwms:smartwms public ./public
+COPY --chown=smartwms:smartwms scenarios ./scenarios
 
 USER smartwms
 
-EXPOSE 8000
+EXPOSE 3033
 VOLUME ["/data"]
 
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \
-    CMD python -c "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=2).status == 200 else 1)"
+    CMD node -e "fetch('http://127.0.0.1:3033/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
-ENTRYPOINT ["python", "app.py"]
+CMD ["node", "src/server.js"]

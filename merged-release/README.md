@@ -1,73 +1,56 @@
-# SmartWMS 系统基础版
+# SmartWMS 整合版
 
-SmartWMS 是一个可本地运行、可容器部署、可监控和可恢复的仓储 WMS 与 AGV 调度系统基础版。核心能力来自成员一冻结版本，本目录增加系统级配置、可观测性、接口契约、部署拓扑、数据库备份恢复和 CI。
+SmartWMS 是软工导论课程中三名成员独立实现后的整合版本。运行核心选择成员三的 Node.js 实现，原因是该版本已完成 30 AGV、500 个完整仓图冲突场景和 30 分钟墙钟持续运行验证。成员一提供容器化、监控、备份恢复和运维基础层；成员二提供任务评分、抢占总预约、结构化管理接口等设计参考。
 
-当前定位是独立系统基础版，不代表三名成员实现对比已经完成。后续仍可在 `feat/integrate` 阶段吸收其他冻结版本的业务优点。
+## 功能范围
 
-## 系统能力
+- SKU、库位、库存批次、有效期、FIFO/FEFO 和库存流水。
+- 多明细出库订单、原子库存预占、幂等释放和订单状态机。
+- 任务优先级、取消、故障重派和终态约束。
+- 时空 A*、等待动作、格点预约、有向边预约和反向边冲突检查。
+- tick 仿真、暂停、单步、1/4/8 倍速度、固定 seed 和真实回放。
+- 临时封路、局部重规划、充电排队、故障与离线恢复。
+- Canvas 实时地图、路径、轨迹、告警、事件分页、趋势和利用率。
+- SQLite 持久化、进程锁、事件历史、回放帧和跨进程恢复。
+- REST、JSON-RPC over HTTP、SSE 和 Prometheus 指标。
+- Nginx、Docker Compose、Prometheus、Grafana 和 GitHub Actions。
 
-- SKU、库位、库存、订单、任务和 AGV 管理。
-- 库存预占、订单幂等释放、任务状态机和异常重派。
-- 时空 A*、格点预约、有向边预约和等待图死锁恢复。
-- tick 仿真、封路重规划、低电量充电、任务统计和事件流。
-- Canvas 2D 实时地图、SSE 快照推送、HTTP 轮询降级和 FPS 指标。
-- SQLite 持久化与一致性备份恢复。
-- JSON 结构化日志、请求 ID、健康检查、就绪检查和 Prometheus 指标。
-- OpenAPI 3.1 接口契约。
-- Nginx、Prometheus、Grafana 和 Docker Compose 部署拓扑。
-- GitHub Actions 自动执行测试、压测冒烟、契约校验和容器构建。
+## 运行环境
 
-## 架构
-
-```text
-Browser
-   |
-   v
-Nginx gateway :8080
-   |
-   v
-SmartWMS app :8000   ---> SQLite volume /data/wms.sqlite
-   |        |
-   |        +----> JSON logs to stdout/stderr
-   |
-   +----> /metrics <---- Prometheus :9090 <---- Grafana :3000
-```
-
-业务核心保持单体进程，原因是 AGV 仿真、路径预约和 SQLite 写入要求单一写入者。Nginx、Prometheus 和 Grafana 通过清晰的进程边界提供入口治理和可观测性，不引入没有实际用途的微服务或消息队列。
-
-详细设计见 [系统架构](docs/architecture.md)，运行与故障处理见 [运维手册](docs/operations.md)，实际验证边界见 [验证记录](docs/verification.md)。
+- Node.js 24 或更高版本。
+- 无第三方 npm 运行时依赖。
+- 默认数据文件：`runtime/wms-member3.db`。
 
 ## 本地运行
 
-环境要求：
-
-- Python 3.10 或更高版本。
-- 现代浏览器，支持 Canvas、Fetch、EventSource 和 ES2022。
-- 核心运行时没有第三方 Python 依赖。
-
 ```powershell
 cd merged-release
-python app.py
+node src/server.js
 ```
 
-访问 `http://127.0.0.1:8000`。
+访问：
 
-常用环境变量：
+```text
+http://127.0.0.1:3033
+```
+
+支持环境变量：
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `SMARTWMS_HOST` | `127.0.0.1` | 监听地址 |
-| `SMARTWMS_PORT` | `8000` | 监听端口 |
-| `SMARTWMS_DB` | `data/wms.sqlite` | SQLite 文件 |
-| `SMARTWMS_AGVS` | `10` | AGV 数量 |
-| `SMARTWMS_MAP_WIDTH` | 自动 | 地图宽度 |
-| `SMARTWMS_MAP_HEIGHT` | 自动 | 地图高度 |
-| `SMARTWMS_LOG_LEVEL` | `info` | `debug`、`info`、`warning`、`error` |
-| `SMARTWMS_VERSION` | `1.0.0` | 版本号 |
+| `HOST` | `127.0.0.1` | 监听地址；容器内使用 `0.0.0.0` |
+| `PORT` | `3033` | HTTP 端口 |
+| `WMS_DB` | `runtime/wms-member3.db` | SQLite 文件 |
+
+健康与就绪检查：
+
+```text
+GET /health
+GET /ready
+GET /metrics
+```
 
 ## 容器部署
-
-要求 Docker Engine 和 Docker Compose v2。
 
 ```powershell
 cd merged-release
@@ -76,115 +59,64 @@ docker compose up --build -d
 
 服务入口：
 
-| 服务 | 地址 | 用途 |
-| --- | --- | --- |
-| SmartWMS | `http://127.0.0.1:8080` | 业务系统入口 |
-| Prometheus | `http://127.0.0.1:9090` | 指标查询 |
-| Grafana | `http://127.0.0.1:3000` | 监控面板 |
+| 服务 | 地址 |
+| --- | --- |
+| SmartWMS | `http://127.0.0.1:8080` |
+| Prometheus | `http://127.0.0.1:9090` |
+| Grafana | `http://127.0.0.1:3000` |
 
-Grafana 默认账号为 `admin`，默认密码为 `smartwms`。演示环境也通过 `GRAFANA_ADMIN_USER` 和 `GRAFANA_ADMIN_PASSWORD` 覆盖。
-
-停止服务：
-
-```powershell
-docker compose down
-```
-
-删除监控卷：
-
-```powershell
-docker compose down --volumes
-```
+Grafana 默认账号 `admin`，默认密码 `smartwms`。共享环境应通过 `GRAFANA_ADMIN_USER` 和 `GRAFANA_ADMIN_PASSWORD` 覆盖。
 
 ## 测试
 
-```powershell
-python -m unittest discover -s tests -v
-```
-
-当前结果：`Ran 28 tests in 4.805s / OK`。
-
-稳定性冒烟：
+完整自动化验收：
 
 ```powershell
-python tests\stress_runner.py --agvs 10 --orders 2 --scenarios 5 --ticks 200
+npm test
 ```
 
-当前结果：5 个场景全部完成，零同格冲突、零相向穿边、零卡住任务，总耗时 `1.219s`。证据保存在 `test-results/system-foundation-smoke.json`。
+当前整合核心继承成员三的 36 项测试，覆盖订单、库存、任务状态、路径预约、冲突、死锁、封路、充电、统计、回放和跨进程恢复。
 
-接口契约：
-
-```text
-static/openapi.json
-```
-
-运行中也可访问：
-
-```text
-http://127.0.0.1:8000/api/openapi.json
-```
-
-## 关键接口
-
-| 方法 | 路径 | 用途 |
-| --- | --- | --- |
-| GET | `/health` | 存活检查 |
-| GET | `/ready` | 数据库就绪检查 |
-| GET | `/metrics` | Prometheus 指标 |
-| GET | `/api/state` | 完整业务快照 |
-| GET | `/api/stream` | SSE 实时快照 |
-| GET | `/api/openapi.json` | OpenAPI 契约 |
-| POST | `/api/orders` | 创建出库订单 |
-| POST | `/api/orders/{id}/release` | 释放订单并生成任务 |
-| POST | `/api/sim/start` | 启动仿真 |
-| POST | `/api/sim/step` | 单步推进 |
-| POST | `/api/sim/roadblock` | 注入或解除封路 |
-| GET | `/api/analytics` | 统计指标 |
-
-## 数据与备份
-
-默认数据库：
-
-```text
-merged-release/data/wms.sqlite
-```
-
-创建一致性备份：
+性能与稳定性脚本：
 
 ```powershell
-python scripts\database.py backup --db data\wms.sqlite --output backups\wms-backup.sqlite
+npm run benchmark
+npm run conflict-scenarios
+npm run browser-test
+npm run soak
 ```
 
-校验数据库：
+其中 `conflict-scenarios` 默认运行 500 个完整仓图场景，`soak` 默认运行 30 分钟。正式结果和运行条件见成员三原始证据及 [验证记录](docs/verification.md)。
+
+## 数据备份与恢复
+
+停止服务后可使用通用 SQLite 备份脚本：
 
 ```powershell
-python scripts\database.py verify --db data\wms.sqlite
+python scripts\database.py backup --db runtime\wms-member3.db --output backups\wms-backup.sqlite
 ```
 
-恢复前必须停止应用：
+恢复：
 
 ```powershell
-python scripts\database.py restore --db data\wms.sqlite --input backups\wms-backup.sqlite --force
+python scripts\database.py restore --db runtime\wms-member3.db --input backups\wms-backup.sqlite --force
 ```
 
-## 技术选择说明
+恢复前必须停止 Node 服务并确认进程锁已释放。
 
-本基础版只引入当前架构真正使用并可验证的技术：
+## 接口
 
-- Nginx：边缘代理、安全响应头、SSE 反向代理参数。
-- Prometheus：拉取应用指标。
-- Grafana：预置运营面板。
-- Docker Compose：单机完整拓扑和持久卷。
-- GitHub Actions：持续集成。
-- OpenAPI：接口契约。
-- SQLite backup API：一致性备份和恢复。
-
-Redis、Kafka、Eureka、服务网格和多节点调度属于后续规模扩展。当前系统没有伪造这些链路，也不会仅凭架构图声称已经实现。
+- 详细业务接口见 [API.md](API.md)。
+- 机器可读 OpenAPI 见 [openapi.json](openapi.json)，运行中访问 `/openapi.json`。
+- 调度和一致性设计见 [DESIGN.md](DESIGN.md)。
+- 系统架构见 [docs/architecture.md](docs/architecture.md)。
+- 部署和运维见 [docs/operations.md](docs/operations.md)。
 
 ## 已知限制
 
-- 当前是单节点、单写入者系统。
-- SQLite 适合课程演示和单实例部署，不适合多实例共享写入。
-- 30 AGV 高并发、500 场景完整压测和 30 分钟 soak test 仍应作为整合阶段验收项。
-- Docker 镜像构建、Compose 模型和 Prometheus 配置已经由 CI 验证；完整四服务栈仍需在安装 Docker 的环境中做端到端启动验收。
-- SSE 是实时主链路，不是 WebSocket。
+- 单进程、单 SQLite 写入者，不支持多实例共享同一个数据库。
+- 事件和回放帧未压缩，长期运行会增加数据库体积。
+- 时空搜索有界，不保证任意地图和任意交通状态下全局最优。
+- 30 分钟持续测试使用内存 SQLite 并关闭回放；另有 5 分钟文件数据库浏览器测试，但不等于 30 分钟磁盘和浏览器同时持续运行。
+- 没有真实 AGV、PLC、ROS/MQTT 硬件接入。
+- 没有账号权限体系；公网部署前必须增加 TLS、认证、限流和审计。

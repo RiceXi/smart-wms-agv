@@ -1,9 +1,7 @@
 {
   "annotations": {"list": []},
   "editable": true,
-  "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
-  "links": [],
   "panels": [
     {
       "datasource": {"type": "prometheus", "uid": "prometheus"},
@@ -47,18 +45,15 @@
     },
     {
       "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides": []},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
       "gridPos": {"h": 9, "w": 12, "x": 0, "y": 6},
       "id": 5,
       "options": {"legend": {"displayMode": "list", "placement": "bottom"}},
       "targets": [
-        {
-          "expr": "sum by (route) (rate(wms_http_requests_total[1m]))",
-          "legendFormat": "{{route}}",
-          "refId": "A"
-        }
+        {"expr": "wms_tasks_active", "legendFormat": "active", "refId": "A"},
+        {"expr": "wms_tasks_completed", "legendFormat": "completed", "refId": "B"}
       ],
-      "title": "HTTP Requests by Route",
+      "title": "Task Progress",
       "type": "timeseries"
     },
     {
@@ -77,42 +72,36 @@
     },
     {
       "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []},
-      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 15},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 16, "x": 0, "y": 15},
       "id": 7,
       "options": {"legend": {"displayMode": "list", "placement": "bottom"}},
       "targets": [
-        {
-          "expr": "sum by (route) (rate(wms_http_request_duration_seconds_sum[1m])) / clamp_min(sum by (route) (rate(wms_http_request_duration_seconds_count[1m])), 0.001)",
-          "legendFormat": "{{route}}",
-          "refId": "A"
-        }
+        {"expr": "wms_conflicts", "legendFormat": "conflicts", "refId": "A"},
+        {"expr": "wms_deadlocks", "legendFormat": "deadlocks", "refId": "B"},
+        {"expr": "wms_recoveries", "legendFormat": "recoveries", "refId": "C"}
       ],
-      "title": "Average Request Duration",
+      "title": "Traffic and Recovery",
       "type": "timeseries"
     },
     {
       "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
-      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 15},
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 8, "x": 16, "y": 15},
       "id": 8,
-      "options": {"legend": {"displayMode": "list", "placement": "bottom"}},
-      "targets": [
-        {"expr": "wms_business_conflicts_prevented", "legendFormat": "conflicts", "refId": "A"},
-        {"expr": "wms_business_deadlocks_detected", "legendFormat": "deadlocks", "refId": "B"},
-        {"expr": "wms_business_deadlocks_resolved", "legendFormat": "recovered", "refId": "C"}
-      ],
-      "title": "Traffic Control",
-      "type": "timeseries"
+      "options": {"colorMode": "value", "graphMode": "area", "justifyMode": "center"},
+      "targets": [{"expr": "wms_process_uptime_seconds", "refId": "A"}],
+      "title": "Application Uptime",
+      "type": "stat"
     }
   ],
   "refresh": "5s",
   "schemaVersion": 39,
-  "tags": ["smartwms", "agv", "wms"],
+  "tags": ["smartwms", "agv", "wms", "integrated"],
   "templating": {"list": []},
   "time": {"from": "now-15m", "to": "now"},
   "timezone": "browser",
-  "title": "SmartWMS Operations",
+  "title": "SmartWMS Integrated Operations",
   "uid": "smartwms-operations",
-  "version": 1
+  "version": 2
 }

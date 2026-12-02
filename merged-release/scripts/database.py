@@ -8,9 +8,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
-REQUIRED_TABLES = {"entities", "state"}
-
-
 def validate_database(path: Path) -> list[str]:
     if not path.is_file():
         raise ValueError(f"database does not exist: {path}")
@@ -19,12 +16,16 @@ def validate_database(path: Path) -> list[str]:
         rows = connection.execute(
             "SELECT name FROM sqlite_master WHERE type = 'table'"
         ).fetchall()
+        integrity = connection.execute("PRAGMA quick_check").fetchone()
     finally:
         connection.close()
-    tables = sorted(row[0] for row in rows)
-    missing = sorted(REQUIRED_TABLES.difference(tables))
-    if missing:
-        raise ValueError(f"database is missing tables: {', '.join(missing)}")
+    tables = sorted(
+        row[0] for row in rows if not row[0].startswith("sqlite_")
+    )
+    if not tables:
+        raise ValueError("database does not contain application tables")
+    if not integrity or integrity[0] != "ok":
+        raise ValueError("database quick_check failed")
     return tables
 
 

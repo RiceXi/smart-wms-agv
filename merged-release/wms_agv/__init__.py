@@ -1,1 +1,0 @@
-"""SmartWMS system foundation package."""

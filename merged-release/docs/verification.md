@@ -1,138 +1,48 @@
-# SmartWMS 系统基础版验证记录
+# SmartWMS 整合版验证记录
 
-验证日期：2026-11-22
+## 1. 成员实现复验
 
-环境：
+2026-12-02 在整合分支复跑：
 
-- Windows
-- Python 3.14.5
-- Node.js
-- 本机未安装 Docker、Nginx、Prometheus 和 Grafana
+| 实现 | 命令 | 结果 |
+| --- | --- | --- |
+| 成员一 | `python -m unittest discover -s tests -v` | 23/23 通过 |
+| 成员二 | `python -m unittest discover -s tests -t tests -v` | 91/91 通过 |
+| 成员三 | `node --test tests/*.test.js` | 36/36 通过 |
 
-## 自动化测试
+## 2. 整合版复跑证据
 
-命令：
+- 整合版自动化测试：36/36 通过。
+- 空库真实 HTTP 启动：通过，健康、首页和静态资源均正常。
+- 10 AGV、60 任务、1800 tick：60/60 完成，P95 约 8.98 ms，安全违规 0。
+- 30 AGV、60 任务、1800 tick：60/60 完成，P95 约 13.73 ms，安全违规 0。
+- 500 个完整 22×16 仓图场景：500/500 成功，2,846/2,846 任务完成，车辆对安全检查 1,145,610 次，无违规，耗时约 401.7 秒。
+- 真实 Edge 浏览器：22 组断言通过，完整检查约 17.76 秒，最低 FPS 60。
+- 30 分钟墙钟运行：1800.003 秒，174/174 任务完成，安全违规 0。
+- 5 分钟文件数据库浏览器运行：44/44 任务完成，最低采样 59 FPS，磁盘快照与内存一致。
 
-```powershell
-python -m unittest discover -s tests -v
-```
-
-结果：
-
-```text
-Ran 28 tests in 4.805s
-OK
-```
-
-覆盖范围：
-
-- 原 WMS、订单、库存、任务和 AGV 业务测试。
-- 路径、格点预约、有向边预约和等待图。
-- 固定 seed、HTTP、持久化和压测脚本。
-- 健康检查、就绪检查和安全响应头。
-- Prometheus HTTP 与业务指标。
-- OpenAPI 契约。
-- 请求 ID 与结构化请求日志。
-- SQLite 备份、恢复和数据校验。
-
-## 稳定性冒烟
-
-命令：
-
-```powershell
-python tests\stress_runner.py --agvs 10 --orders 2 --scenarios 5 --ticks 200 --output test-results\system-foundation-smoke.json
-```
-
-结果：
-
-- 场景成功：5/5。
-- 顶点冲突：0。
-- 边冲突：0。
-- 卡住任务：0。
-- 总耗时：1.219 秒。
-
-证据文件：
+证据来源：
 
 ```text
-test-results/system-foundation-smoke.json
+evidence/benchmark-results.json
+evidence/conflict-scenarios-2026-11-20.json
+evidence/soak-results.json
+evidence/browser-results.json
+evidence/browser-results-disk-sustain-2026-11-20.json
 ```
 
-## 运行时接口
+## 3. 整合版附加验证
 
-实际启动：
+整合版新增：
 
-```powershell
-python app.py --port 8765 --db data\system-foundation.sqlite --log-level warning
-```
+- `/ready` 就绪检查。
+- `HOST` 环境变量支持容器绑定。
+- AGV 状态、活动任务、冲突、死锁、恢复和进程运行时长指标。
+- Node 24 非 root 镜像。
+- Compose 的 Nginx、Prometheus、Grafana 拓扑。
 
-验证结果：
-
-| 接口 | 结果 |
-| --- | --- |
-| `/health` | `status=ok`，返回版本和 tick |
-| `/ready` | 数据库检查为 `ok` |
-| `/metrics` | 返回 Prometheus 指标，包括业务和 HTTP 请求指标 |
-| `/api/openapi.json` | 返回 SmartWMS API 1.0.0，共 33 个路径 |
-
-响应头：
-
-- `X-Request-ID` 已返回并写入结构化日志。
-- `X-Content-Type-Options: nosniff`。
-- `X-Frame-Options: DENY`。
-- `Referrer-Policy: no-referrer`。
-
-## 配置语法
-
-使用临时 YAML 解析器验证：
-
-- `docker-compose.yml`。
-- `deploy/prometheus/prometheus.yml`。
-- Grafana 数据源和面板 provisioning。
-- `.github/workflows/system-foundation-ci.yml`。
-
-结果：5 个 YAML 文件全部通过语法解析。
-
-## GitHub Actions
-
-- 工作流：`system-foundation-ci`
-- 已验证代码提交：`8fe0b54`
-- 分支运行：`44948774420`，通过
-- PR 运行：`44948842115`，通过
-
-CI 在 Ubuntu 和 Docker 环境中实际执行：
-
-- Python 完整测试。
-- 稳定性冒烟。
-- JavaScript 语法。
-- OpenAPI 和压测结果 JSON 校验。
-- `docker compose config`。
-- 应用镜像构建。
-- Prometheus `promtool` 配置校验。
-
-运行记录：
-
-```text
-https://github.com/RiceXi/smart-wms-agv/actions/runs/44948774420
-https://github.com/RiceXi/smart-wms-agv/actions/runs/44948842115
-```
-
-## SQLite 运维
-
-已实际执行：
-
-```text
-verify source -> backup -> restore -> verify restored
-```
-
-原库、备份和恢复库均包含 `entities`、`state` 表。
-
-## 运行验证边界
-
-本机没有 Docker 和监控组件。GitHub Actions 已经完成 Compose 模型、应用镜像和 Prometheus 配置验证，但以下内容仍需要在安装 Docker 的环境中做端到端启动验收：
-
-- `docker compose up` 完整四服务启动。
-- Nginx 实际反向代理和 SSE 连接。
-- Prometheus 实际抓取应用指标。
-- Grafana 数据源和面板加载。
-
-上述运行项未完成前，不得在课程报告中把完整容器栈标记为端到端运行验收。
+- `/health` 返回 `smartwms-integrated` 1.0.0。
+- `/ready` 返回数据库检查 `ok`。
+- `/metrics` 返回 10 台 AGV、运行时长和任务/交通指标。
+- `/openapi.json` 返回 OpenAPI 3.1 契约。
+- SQLite 数据库结构校验、备份、恢复和恢复后校验均通过。

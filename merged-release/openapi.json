@@ -1,0 +1,336 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SmartWMS Integrated API",
+    "version": "1.0.0",
+    "description": "Warehouse management, AGV dispatch, simulation, replay and observability API."
+  },
+  "servers": [
+    {"url": "http://127.0.0.1:3033", "description": "Local development"}
+  ],
+  "tags": [
+    {"name": "system"},
+    {"name": "master-data"},
+    {"name": "orders"},
+    {"name": "tasks"},
+    {"name": "simulation"},
+    {"name": "events"}
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["system"],
+        "summary": "Liveness check",
+        "responses": {"200": {"description": "Service is alive"}}
+      }
+    },
+    "/ready": {
+      "get": {
+        "tags": ["system"],
+        "summary": "Readiness check",
+        "responses": {
+          "200": {"description": "Database and application are ready"},
+          "503": {"$ref": "#/components/responses/ServiceUnavailable"}
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "tags": ["system"],
+        "summary": "Prometheus metrics",
+        "responses": {
+          "200": {
+            "description": "Prometheus text exposition",
+            "content": {"text/plain": {"schema": {"type": "string"}}}
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "tags": ["system"],
+        "summary": "OpenAPI contract",
+        "responses": {"200": {"description": "OpenAPI document"}}
+      }
+    },
+    "/api/snapshot": {
+      "get": {
+        "tags": ["system"],
+        "summary": "Complete current snapshot",
+        "responses": {"200": {"description": "Current business and runtime snapshot"}}
+      }
+    },
+    "/api/stats": {
+      "get": {
+        "tags": ["simulation"],
+        "summary": "Current analytics",
+        "responses": {"200": {"description": "Aggregated statistics"}}
+      }
+    },
+    "/api/maps": {
+      "get": {
+        "tags": ["simulation"],
+        "summary": "Map version history",
+        "responses": {"200": {"description": "Map versions"}}
+      }
+    },
+    "/api/replay": {
+      "get": {
+        "tags": ["simulation"],
+        "summary": "Replay frames",
+        "responses": {"200": {"description": "Persisted replay frames"}}
+      }
+    },
+    "/api/stream": {
+      "get": {
+        "tags": ["system"],
+        "summary": "Server-Sent Events snapshot stream",
+        "responses": {
+          "200": {
+            "description": "SSE stream",
+            "content": {"text/event-stream": {"schema": {"type": "string"}}}
+          }
+        }
+      }
+    },
+    "/api/command": {
+      "post": {
+        "tags": ["simulation"],
+        "summary": "Execute an engine command",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/Command"}
+            }
+          }
+        },
+        "responses": {"200": {"description": "Command result and snapshot"}}
+      }
+    },
+    "/rpc": {
+      "post": {
+        "tags": ["simulation"],
+        "summary": "JSON-RPC over HTTP",
+        "responses": {"200": {"description": "JSON-RPC response"}}
+      }
+    },
+    "/api/skus": {
+      "get": {
+        "tags": ["master-data"],
+        "summary": "List SKUs",
+        "responses": {"200": {"description": "SKU list"}}
+      },
+      "post": {
+        "tags": ["master-data"],
+        "summary": "Create SKU",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/Sku"}
+            }
+          }
+        },
+        "responses": {"201": {"description": "SKU created"}}
+      }
+    },
+    "/api/skus/{id}": {
+      "put": {
+        "tags": ["master-data"],
+        "summary": "Update SKU",
+        "parameters": [{"$ref": "#/components/parameters/EntityId"}],
+        "responses": {"200": {"description": "SKU updated"}}
+      },
+      "delete": {
+        "tags": ["master-data"],
+        "summary": "Delete SKU",
+        "parameters": [{"$ref": "#/components/parameters/EntityId"}],
+        "responses": {"200": {"description": "SKU deleted"}}
+      }
+    },
+    "/api/locations": {
+      "get": {
+        "tags": ["master-data"],
+        "summary": "List locations",
+        "responses": {"200": {"description": "Location list"}}
+      },
+      "post": {
+        "tags": ["master-data"],
+        "summary": "Create location",
+        "responses": {"201": {"description": "Location created"}}
+      }
+    },
+    "/api/inventory": {
+      "get": {
+        "tags": ["master-data"],
+        "summary": "List inventory",
+        "responses": {"200": {"description": "Inventory list"}}
+      },
+      "post": {
+        "tags": ["master-data"],
+        "summary": "Add inventory",
+        "responses": {"201": {"description": "Inventory created"}}
+      }
+    },
+    "/api/orders": {
+      "get": {
+        "tags": ["orders"],
+        "summary": "List and filter orders",
+        "responses": {"200": {"description": "Order list"}}
+      },
+      "post": {
+        "tags": ["orders"],
+        "summary": "Create order",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/Order"}
+            }
+          }
+        },
+        "responses": {"201": {"description": "Order created"}}
+      }
+    },
+    "/api/orders/{id}/allocate": {
+      "post": {
+        "tags": ["orders"],
+        "summary": "Allocate inventory",
+        "parameters": [{"$ref": "#/components/parameters/EntityId"}],
+        "responses": {"200": {"description": "Order allocated"}}
+      }
+    },
+    "/api/orders/{id}/release": {
+      "post": {
+        "tags": ["orders"],
+        "summary": "Release order and create tasks",
+        "parameters": [{"$ref": "#/components/parameters/EntityId"}],
+        "responses": {"200": {"description": "Order released"}}
+      }
+    },
+    "/api/orders/{id}/cancel": {
+      "post": {
+        "tags": ["orders"],
+        "summary": "Cancel order",
+        "parameters": [{"$ref": "#/components/parameters/EntityId"}],
+        "responses": {"200": {"description": "Order cancelled"}}
+      }
+    },
+    "/api/tasks": {
+      "get": {
+        "tags": ["tasks"],
+        "summary": "List and filter tasks",
+        "responses": {"200": {"description": "Task list"}}
+      }
+    },
+    "/api/tasks/{id}/priority": {
+      "post": {
+        "tags": ["tasks"],
+        "summary": "Set task priority",
+        "parameters": [{"$ref": "#/components/parameters/EntityId"}],
+        "responses": {"200": {"description": "Priority updated"}}
+      }
+    },
+    "/api/tasks/{id}/cancel": {
+      "post": {
+        "tags": ["tasks"],
+        "summary": "Cancel task",
+        "parameters": [{"$ref": "#/components/parameters/EntityId"}],
+        "responses": {"200": {"description": "Task cancelled"}}
+      }
+    },
+    "/api/events/page": {
+      "get": {
+        "tags": ["events"],
+        "summary": "Paginated event history",
+        "parameters": [
+          {"name": "page", "in": "query", "schema": {"type": "integer", "minimum": 1}},
+          {"name": "pageSize", "in": "query", "schema": {"type": "integer", "minimum": 1}},
+          {"name": "agv", "in": "query", "schema": {"type": "string"}},
+          {"name": "task", "in": "query", "schema": {"type": "string"}},
+          {"name": "type", "in": "query", "schema": {"type": "string"}},
+          {"name": "from", "in": "query", "schema": {"type": "string"}},
+          {"name": "to", "in": "query", "schema": {"type": "string"}}
+        ],
+        "responses": {"200": {"description": "Paginated event history"}}
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "EntityId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {"type": "string"}
+      }
+    },
+    "responses": {
+      "ServiceUnavailable": {
+        "description": "Service or database is not ready",
+        "content": {
+          "application/json": {
+            "schema": {"$ref": "#/components/schemas/Error"}
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {"type": "string"},
+              "message": {"type": "string"},
+              "details": {"type": "object"}
+            }
+          }
+        }
+      },
+      "Command": {
+        "type": "object",
+        "required": ["action"],
+        "properties": {
+          "action": {"type": "string"},
+          "id": {"type": "string"},
+          "payload": {"type": "object"}
+        },
+        "additionalProperties": true
+      },
+      "Sku": {
+        "type": "object",
+        "required": ["code", "name"],
+        "properties": {
+          "code": {"type": "string"},
+          "name": {"type": "string"},
+          "spec": {"type": "string"},
+          "batchRule": {"type": "string", "enum": ["none", "fifo", "fefo"]}
+        }
+      },
+      "Order": {
+        "type": "object",
+        "required": ["code", "requester", "priority", "lines"],
+        "properties": {
+          "code": {"type": "string"},
+          "requester": {"type": "string"},
+          "priority": {"type": "integer", "minimum": 1, "maximum": 10},
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["skuId", "qty"],
+              "properties": {
+                "skuId": {"type": "string"},
+                "qty": {"type": "integer", "minimum": 1}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

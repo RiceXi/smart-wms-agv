@@ -1,125 +1,78 @@
-# SmartWMS 系统架构
+# SmartWMS 整合系统架构
 
-## 1. 架构目标
+## 1. 选型结论
 
-系统需要同时满足四项要求：
+整合运行核心采用成员三的 Node.js 实现。该版本在三份个人实现中具备最完整的规模与稳定性证据：10/30 AGV 批量任务完成、500 个完整仓图冲突场景、30 分钟墙钟持续运行、真实 Edge 浏览器检查以及文件数据库持续运行实验。
 
-1. 业务调度结果真实可复现。
-2. 单机环境能够独立运行。
-3. 进程重启后数据不丢失。
-4. 部署后能够检查健康状态、定位请求和观察关键业务指标。
+成员一的系统基础层继续复用：
 
-当前方案采用“单体核心 + 独立基础设施进程”。单体边界保护 AGV 调度、路径预约、运行态和 SQLite 写入的一致性，Nginx、Prometheus 和 Grafana 处理入口与观测职责。
+- Nginx 边缘代理和 SSE 参数。
+- Prometheus 指标抓取。
+- Grafana 预置运营面板。
+- SQLite 备份恢复脚本。
+- Docker Compose 和 GitHub Actions。
 
-## 2. 组件
+成员二的设计被作为对照依据，包括调度评分四因子、严格优先级抢占、纯算法模块边界和结构化场景回归。
 
-| 组件 | 职责 | 当前实现 |
-| --- | --- | --- |
-| Web 前端 | 地图、订单、任务、AGV、统计操作 | 原生 HTML/CSS/JavaScript、Canvas、SSE |
-| HTTP API | REST、SSE、静态资源、健康检查 | Python `ThreadingHTTPServer` |
-| 业务服务 | WMS、任务、AGV、仿真、统计 | `WmsService` |
-| 路径与预约 | 时空 A*、顶点/边预约、死锁恢复 | `pathfinding.py` |
-| 持久化 | 实体、运行态和事件 | SQLite JSON 实体表 |
-| 可观测性 | 日志、请求 ID、指标 | `observability.py` |
-| 边缘代理 | 统一入口、SSE 代理、安全响应头 | Nginx |
-| 指标存储 | 拉取并保存时序指标 | Prometheus |
-| 可视化 | 运营面板 | Grafana |
-| CI | 测试、压测、契约、镜像和监控配置检查 | GitHub Actions |
+## 2. 运行组件
 
-## 3. 运行时数据流
+| 组件 | 职责 |
+| --- | --- |
+| 浏览器控制台 | Canvas 地图、任务车辆详情、事件查询、统计和回放 |
+| Node HTTP 服务 | REST、JSON-RPC、SSE、静态资源和指标 |
+| Engine | WMS 状态、调度、tick 仿真、冲突、死锁、充电和统计 |
+| Planner | 时空 A*、等待动作、格点与有向边原子预约 |
+| Map Engine | 网格节点、边、障碍、路径连续性和地图版本 |
+| SQLite Store | 业务快照、完整事件、回放帧、事务和进程锁 |
+| Nginx | 统一入口、安全响应头、SSE 反向代理 |
+| Prometheus | 每 5 秒抓取 `/metrics` |
+| Grafana | 业务与交通控制面板 |
 
-### 3.1 订单与调度
+## 3. 数据流
 
 ```text
 创建订单
-  -> 释放订单
-  -> 预占库存
-  -> 创建拣选任务
-  -> 按优先级调度
-  -> 选择 idle AGV
-  -> 时间维 A* 构建取货和放货路径
-  -> 写入顶点与有向边预约
-  -> tick 推进真实位置
-  -> 完成后扣减库存并更新订单
+  -> 原子预占库存
+  -> 释放订单生成任务
+  -> 调度评分选择 AGV
+  -> 时空 A*
+  -> 预约格点和有向边
+  -> tick 仿真
+  -> 装卸确认
+  -> 扣减库存并完成订单
 ```
 
-### 3.2 实时地图
+运行中如发生封路、故障、充电或等待图成环，系统只修改受影响的计划和状态。所有业务状态与事件由 Engine 写入，浏览器不得直接改变业务事实。
 
-```text
-服务端快照
-  -> /api/stream SSE
-  -> 浏览器更新状态
-  -> requestAnimationFrame 绘制 Canvas
+## 4. 一致性设计
 
-SSE 断开
-  -> 5 秒 HTTP 轮询降级
-```
-
-### 3.3 观测
-
-```text
-HTTP 请求
-  -> 生成 X-Request-ID
-  -> 记录结构化访问日志
-  -> 更新请求计数与耗时指标
-
-Prometheus
-  -> GET /metrics
-  -> 读取应用和业务状态
-  -> Grafana 展示
-```
-
-## 4. 可靠性设计
-
-- SQLite 事务保证实体和运行态写入的一致性。
-- 多 tick 推进使用批量持久化，避免每 tick 多次提交。
-- 健康检查区分 `/health` 和 `/ready`。
-- 数据库备使用 SQLite backup API，而不是直接复制正在写入的文件。
-- Nginx 对 SSE 关闭代理缓冲并延长读取超时。
-- 容器内应用以非 root 用户运行。
-- 容器启用 `no-new-privileges`。
-- 请求 ID 同时返回客户端并写入结构化日志，便于关联问题。
+- 地图版本不可原地修改，封路和解封生成新版本。
+- 预约批量申请必须原子成功，失败不保留部分键。
+- 同一 tick 的格点和反向边冲突都被拒绝。
+- 任务状态只由调度和仿真推进，终态不能复活。
+- SQLite 事务同时保存业务快照、事件和回放帧。
+- 数据库文件带进程锁，同一文件只允许一个服务实例写入。
 
 ## 5. 可观测性
 
-主要指标：
+整合服务提供：
 
-| 指标 | 含义 |
-| --- | --- |
-| `wms_http_requests_total` | 按方法、路由和状态码统计请求 |
-| `wms_http_request_duration_seconds_sum` | 请求累计耗时 |
-| `wms_http_request_duration_seconds_count` | 请求累计次数 |
-| `wms_tick` | 当前仿真 tick |
-| `wms_tasks_active` | 活动任务数 |
-| `wms_tasks_completed` | 已完成任务数 |
-| `wms_agvs` | AGV 总数 |
-| `wms_agvs_idle` | 空闲 AGV 数 |
-| `wms_agvs_charging` | 充电 AGV 数 |
-| `wms_agvs_fault` | 故障或离线 AGV 数 |
-| `wms_business_conflicts_prevented` | 冲突阻断次数 |
-| `wms_business_deadlocks_detected` | 死锁检测次数 |
-| `wms_business_deadlocks_resolved` | 死锁恢复次数 |
-
-路由标签使用模板化路径，例如 `/api/tasks/{id}/cancel`，避免任务 ID 导致指标基数失控。
+- `wms_up`
+- `wms_process_uptime_seconds`
+- `wms_tick`
+- `wms_agvs`
+- `wms_tasks_active`
+- `wms_tasks_completed`
+- `wms_agvs_idle`
+- `wms_agvs_charging`
+- `wms_agvs_fault`
+- `wms_conflicts`
+- `wms_deadlocks`
+- `wms_recoveries`
 
 ## 6. 安全边界
 
-- API 当前没有账号体系，适用于本机或受控演示环境。
 - Nginx 添加 `X-Content-Type-Options`、`X-Frame-Options` 和 `Referrer-Policy`。
-- 请求体上限为 2 MB。
-- 容器不以 root 运行。
-- Grafana 默认密码仅用于本地演示，部署到共享环境必须覆盖。
-- 如需公网部署，应增加身份认证、TLS、网络访问控制、速率限制和审计日志。
-
-## 7. 规模扩展路径
-
-当前单写入架构在单节点下容易保证业务正确性。后续多节点扩容时，不应直接把 SQLite 挂到多个实例，而应按以下顺序演进：
-
-1. 将业务状态迁移到 PostgreSQL。
-2. 将预约和任务队列抽象为独立仓储接口。
-3. 使用 Redis 承载短期预约、分布式锁和幂等键。
-4. 使用 Kafka 传递订单、任务和 AGV 事件。
-5. 将 WMS、任务、调度、仿真和查询拆成独立服务。
-6. 引入 Eureka、网关、链路追踪和集中日志。
-
-这些属于规模扩展，不是当前基础系统成立的前提。
+- 应用请求体上限为 1 MB。
+- 容器使用非 root 用户和 `no-new-privileges`。
+- 当前系统没有账号认证和 TLS，仅适合本机或受控内网演示。

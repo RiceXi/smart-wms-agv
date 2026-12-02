@@ -1,34 +1,21 @@
-# SmartWMS 运维手册
+# SmartWMS 整合版运维手册
 
-## 1. 本机启动
+## 1. 本地启动
 
 ```powershell
 cd merged-release
-python app.py
+node src/server.js
 ```
 
 检查：
 
 ```powershell
-Invoke-RestMethod http://127.0.0.1:8000/health
-Invoke-RestMethod http://127.0.0.1:8000/ready
-Invoke-WebRequest http://127.0.0.1:8000/metrics
+Invoke-RestMethod http://127.0.0.1:3033/health
+Invoke-RestMethod http://127.0.0.1:3033/ready
+Invoke-WebRequest http://127.0.0.1:3033/metrics
 ```
 
-## 2. 配置
-
-优先级为命令行参数高于环境变量高于默认值。
-
-```powershell
-$env:SMARTWMS_HOST = "0.0.0.0"
-$env:SMARTWMS_PORT = "8000"
-$env:SMARTWMS_DB = "data/wms.sqlite"
-$env:SMARTWMS_AGVS = "10"
-$env:SMARTWMS_LOG_LEVEL = "info"
-python app.py
-```
-
-## 3. 容器拓扑
+## 2. 容器拓扑
 
 ```powershell
 docker compose up --build -d
@@ -36,110 +23,77 @@ docker compose ps
 docker compose logs -f app gateway
 ```
 
-检查：
+入口：
 
-```powershell
-Invoke-RestMethod http://127.0.0.1:8080/ready
-Invoke-WebRequest http://127.0.0.1:8080/metrics
-```
-
-监控入口：
-
+- SmartWMS: `http://127.0.0.1:8080`
 - Prometheus: `http://127.0.0.1:9090`
 - Grafana: `http://127.0.0.1:3000`
 
-Grafana 默认口令只用于本地演示。共享环境必须设置新的密码。
+## 3. 数据备份
 
-## 4. 数据库备份
-
-备份可以在应用运行时执行：
+先停止 Node 服务，再执行：
 
 ```powershell
-python scripts\database.py backup --db data\wms.sqlite --output backups\wms-backup.sqlite
+python scripts\database.py backup --db runtime\wms-member3.db --output backups\wms-backup.sqlite
 ```
 
-脚本使用 SQLite backup API，输出文件完成后会生成业务表清单。
-
-建议策略：
-
-- 演示前执行一次。
-- 注入故障、批量释放订单或大规模仿真前执行一次。
-- 生产化环境按小时或每日备份，并设置保留周期。
-
-## 5. 数据库恢复
-
-恢复前停止应用：
+校验：
 
 ```powershell
-python scripts\database.py restore --db data\wms.sqlite --input backups\wms-backup.sqlite --force
+python scripts\database.py verify --db backups\wms-backup.sqlite
 ```
 
-恢复后启动并检查：
+## 4. 数据恢复
 
 ```powershell
-python app.py
-Invoke-RestMethod http://127.0.0.1:8000/ready
+python scripts\database.py restore --db runtime\wms-member3.db --input backups\wms-backup.sqlite --force
 ```
 
-## 6. 监控与告警建议
+恢复后重新启动服务并检查 `/ready`、最近事件和回放帧。
 
-建议至少配置以下告警：
-
-- `/ready` 连续失败 3 次。
-- HTTP 5xx 比例在 5 分钟内超过 2%。
-- 活动任务数持续增长且完成任务数不增长。
-- 死锁检测持续增加，恢复数不增长。
-- 容器重启次数异常。
-- SQLite 所在磁盘剩余空间过低。
-
-## 7. 故障排查
-
-### 应用启动失败
-
-检查端口、数据库目录权限和日志：
+## 5. 验证命令
 
 ```powershell
-python app.py --log-level debug
+npm test
+npm run benchmark
+npm run conflict-scenarios
+npm run browser-test
+npm run soak
 ```
 
-### 前端状态不更新
+`conflict-scenarios` 和 `soak` 默认耗时较长，发布前执行。调试时可缩小场景数或秒数，但缩小结果不能替代正式验收。
 
-检查：
+## 6. 故障排查
 
-1. `/api/state` 是否返回新快照。
-2. `/api/stream` 是否保持连接。
-3. Nginx 是否对 SSE 开启 `proxy_buffering off`。
+### 服务无法启动
 
-### 就绪检查失败
+- 检查 `PORT` 是否被占用。
+- 检查 `WMS_DB` 所在目录是否可写。
+- 如提示数据库锁，确认没有另一个 Node 实例使用同一数据库。
 
-`/ready` 会执行数据库 ping。检查数据文件是否存在、是否被其他进程占用、目录是否可写。
+### `/ready` 失败
 
-### 指标没有数据
+- 检查数据库路径和进程锁。
+- 查看容器日志或本地控制台错误。
 
-检查：
+### 页面无实时更新
 
-```powershell
-Invoke-WebRequest http://127.0.0.1:8000/metrics
-```
+- 检查 `/api/stream`。
+- 确认 Nginx 对 SSE 关闭代理缓冲。
+- 检查浏览器控制台和网络连接。
 
-Prometheus 默认每 5 秒抓取 `app:8000/metrics`。
+### Grafana 无数据
 
-## 8. 发布流程
+- 检查 Prometheus Targets。
+- 确认 `app:3033/metrics` 可访问。
+- 检查 `deploy/prometheus/prometheus.yml`。
 
-1. 运行完整测试。
-2. 运行稳定性冒烟。
-3. 校验 OpenAPI JSON。
-4. 构建镜像。
+## 7. 发布流程
+
+1. 运行 `npm test`。
+2. 运行正式 500 场景和 30 分钟 soak。
+3. 运行浏览器测试。
+4. 构建 Docker 镜像。
 5. 校验 Compose 和 Prometheus 配置。
 6. 启动新版本并检查 `/ready`。
-7. 检查 Grafana 请求量、错误率和业务指标。
-8. 保留上一版本数据库备份。
-
-## 9. 当前未覆盖项
-
-- 多节点高可用。
-- TLS 自动签发。
-- 集中日志系统。
-- 身份认证和细粒度授权。
-- 自动告警通知渠道。
-- 30 分钟持续运行和 500 场景完整压测。
+7. 保留上一版本数据库备份。
